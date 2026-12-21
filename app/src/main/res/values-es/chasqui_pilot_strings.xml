@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chasqui_badge_client">CHASQUI Clientes</string>
+    <string name="chasqui_tagline">¡Te llega en un chasqui!</string>
+    <string name="chasqui_logging_in">Iniciando sesión…</string>
+    <string name="chasqui_show_password">Mostrar</string>
+    <string name="chasqui_hide_password">Ocultar</string>
+    <string name="chasqui_retry">Reintentar</string>
+    <string name="chasqui_connectivity_title">Sin conexión disponible</string>
+    <string name="chasqui_connectivity_message">Verifica tu red Wi-Fi o datos móviles e intenta nuevamente.</string>
+    <string name="chasqui_checking_connection">Preparando tu experiencia…</string>
+    <string name="chasqui_onb_1_title">Elige lo que necesitas</string>
+    <string name="chasqui_onb_1_desc">Explora aliados, mercado y productos locales de Tuluá desde tu celular.</string>
+    <string name="chasqui_onb_2_title">Confirma tu pedido fácil</string>
+    <string name="chasqui_onb_2_desc">Selecciona dirección, horario de entrega y el método de pago que prefieras.</string>
+    <string name="chasqui_onb_3_title">Sigue tu domicilio en vivo</string>
+    <string name="chasqui_onb_3_desc">Consulta cada estado de tu pedido y recibe tus compras en tiempo récord.</string>
+</resources>

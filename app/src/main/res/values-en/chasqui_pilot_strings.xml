@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chasqui_badge_client">CHASQUI Customers</string>
+    <string name="chasqui_tagline">Delivered in a snap!</string>
+    <string name="chasqui_logging_in">Signing in…</string>
+    <string name="chasqui_show_password">Show</string>
+    <string name="chasqui_hide_password">Hide</string>
+    <string name="chasqui_retry">Retry</string>
+    <string name="chasqui_connectivity_title">No connection available</string>
+    <string name="chasqui_connectivity_message">Check your Wi-Fi or mobile data and try again.</string>
+    <string name="chasqui_checking_connection">Getting ready…</string>
+    <string name="chasqui_onb_1_title">Choose what you need</string>
+    <string name="chasqui_onb_1_desc">Browse local stores, groceries, and essentials from your phone.</string>
+    <string name="chasqui_onb_2_title">Easy checkout</string>
+    <string name="chasqui_onb_2_desc">Pick your delivery address, time slot, and preferred payment method.</string>
+    <string name="chasqui_onb_3_title">Track your delivery live</string>
+    <string name="chasqui_onb_3_desc">Follow every order status and receive your delivery in record time.</string>
+    <string name="chasqui_back">Back</string>
+    <string name="chasqui_processing">Processing…</string>
+    <string name="chasqui_signup_title">Create account</string>
+    <string name="chasqui_signup_subtitle">Sign up to place your orders on CHASQUI</string>
+    <string name="chasqui_signup_have_account">Already have an account? Sign in</string>
+    <string name="chasqui_forgot_title">Reset password</string>
+    <string name="chasqui_forgot_subtitle">Enter your registered mobile number to receive the verification code.</string>
+    <string name="chasqui_otp_title">Verify phone</string>
+    <string name="chasqui_otp_label">6-digit code</string>
+    <string name="chasqui_otp_invalid">Enter all 6 digits of the verification code</string>
+    <string name="chasqui_otp_verify_button">Verify code</string>
+    <string name="chasqui_otp_resend_button">Resend code</string>
+    <string name="chasqui_reset_title">New password</string>
+    <string name="chasqui_reset_subtitle">Set a new password to access your account.</string>
+    <string name="chasqui_reset_button">Save password</string>
+    <string name="chasqui_field_name">Full name</string>
+    <string name="chasqui_field_email">Email address</string>
+    <string name="chasqui_field_mobile">Mobile number</string>
+    <string name="chasqui_field_password">Password</string>
+    <string name="chasqui_field_confirm_password">Confirm password</string>
+</resources>

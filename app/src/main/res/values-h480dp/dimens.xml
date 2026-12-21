@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="screen_padding_bottom">16dp</dimen>
+    <dimen name="hero_title_text">20sp</dimen>
+    <dimen name="primary_button_height">48dp</dimen>
+</resources>

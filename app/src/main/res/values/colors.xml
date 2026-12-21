@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand — Chasqui (aligned with rider + admin) -->
+    <color name="colorPrimary">#6B2B8A</color>
+    <color name="colorPrimaryDark">#4A1C63</color>
+    <color name="colorAccent">#6B2B8A</color>
+    <color name="colorPrimaryLight">#F3E8F8</color>
+
+    <!-- Surfaces -->
+    <color name="colorBackground">#F7F5FA</color>
+    <color name="colorSurface">#FFFFFF</color>
+    <color name="colorDivider">#E8E4EF</color>
+    <color name="colorInputSoft">#F0EEF3</color>
+    <color name="colorInputSoftFocused">#EBE3F2</color>
+    <color name="colorInputSoftDisabled">#E9E7ED</color>
+
+    <!-- Text -->
+    <color name="colorBalck">#1A1520</color>
+    <color name="colorWhite">#FFFFFF</color>
+    <color name="colorGrey">#B0B3B8</color>
+    <color name="colorGrey0">#F0EEF3</color>
+    <color name="colorGrey1">#9A94A3</color>
+    <color name="colorGrey2">#6B6574</color>
+    <color name="colorTextSecondary">#6B6574</color>
+    <color name="colorTextDisabled">#9A94A3</color>
+
+    <!-- Legacy aliases -->
+    <color name="colorRad">#C81507</color>
+    <color name="colorred">#C81507</color>
+    <color name="colorTranfar">#7FFBFAFA</color>
+
+    <!-- Status semantic -->
+    <color name="colorGreen">#2E9B45</color>
+    <color name="colorGreenSoft">#E6F6EA</color>
+    <color name="colorAmber">#E6A100</color>
+    <color name="colorAmberSoft">#FFF4D6</color>
+    <color name="colorRedSoft">#FDECEC</color>
+    <color name="colorperpul">#3D6FE0</color>
+    <color name="colorBlueSoft">#E8EFFC</color>
+
+    <!-- Order status chips -->
+    <color name="status_pending_bg">#F3F4F6</color>
+    <color name="status_pending_fg">#6B6574</color>
+    <color name="status_assigned_bg">#E8EFFC</color>
+    <color name="status_assigned_fg">#2F5FCE</color>
+    <color name="status_processing_bg">#F3E8F8</color>
+    <color name="status_processing_fg">#6B2B8A</color>
+    <color name="status_completed_bg">#E6F6EA</color>
+    <color name="status_completed_fg">#1F7A3A</color>
+    <color name="status_cancelled_bg">#FDECEC</color>
+    <color name="status_cancelled_fg">#C81507</color>
+</resources>
