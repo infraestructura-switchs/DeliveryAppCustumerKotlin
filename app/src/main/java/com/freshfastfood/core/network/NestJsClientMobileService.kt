@@ -109,24 +109,52 @@ interface NestJsClientMobileService {
     fun markNotificationRead(@Path("id") id: String, @Body body: JsonObject = JsonObject()): Call<JsonObject>
 
     companion object {
-        fun create(baseUrl: String, tokenProvider: () -> String?): NestJsClientMobileService {
+        fun create(baseUrl: String, tokenProvider: () -> String?): NestJsClientMobileService =
+            create(
+                baseUrl = baseUrl,
+                isDebug = com.freshfastfood.BuildConfig.DEBUG,
+                onUnauthorized = null,
+                tokenProvider = tokenProvider
+            )
+
+        fun create(
+            baseUrl: String,
+            isDebug: Boolean,
+            onUnauthorized: (() -> Unit)? = null,
+            tokenProvider: () -> String?
+        ): NestJsClientMobileService {
             val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
             val logging = HttpLoggingInterceptor().apply {
                 redactHeader("Authorization")
-                level = HttpLoggingInterceptor.Level.BASIC
+                redactHeader("X-Session-Token")
+                redactHeader("Cookie")
+                redactHeader("Set-Cookie")
+                level = if (isDebug) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
             }
             val client = OkHttpClient.Builder()
                 .connectTimeout(20, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .writeTimeout(20, TimeUnit.SECONDS)
                 .addInterceptor { chain ->
-                    val builder: Request.Builder = chain.request().newBuilder()
+                    val origReq = chain.request()
+                    val builder: Request.Builder = origReq.newBuilder()
                         .header("Accept", "application/json")
                     val token = tokenProvider()?.trim().orEmpty()
-                    if (token.isNotEmpty()) {
+                    val hasAuth = token.isNotEmpty()
+                    if (hasAuth) {
                         builder.header("Authorization", "Bearer $token")
                     }
-                    chain.proceed(builder.build())
+                    val resp = chain.proceed(builder.build())
+                    val path = origReq.url.encodedPath.lowercase()
+                    val isAuthRoute = path.endsWith("/login") || path.endsWith("/logout") || path.contains("/recovery/")
+                    if (resp.code == 401 && hasAuth && !isAuthRoute) {
+                        if (onUnauthorized != null) {
+                            onUnauthorized.invoke()
+                        } else {
+                            AuthSessionCoordinator.handleHttpStatus(401, hasAuthHeader = true, isAuthEndpoint = false)
+                        }
+                    }
+                    resp
                 }
                 .addInterceptor(logging)
                 .build()

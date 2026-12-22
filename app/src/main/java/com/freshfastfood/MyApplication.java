@@ -24,6 +24,10 @@ public class MyApplication extends Application {
     public void onCreate() {
         super.onCreate();
         LocaleHelper.followSystemLocales();
+        com.freshfastfood.core.network.ApiEnvironment.Companion.lockForProcess(
+                com.freshfastfood.retrofit.APIClient.baseUrl,
+                BuildConfig.DEBUG
+        );
         if (!Glide.isInitialized()) {
             Glide.init(this, new GlideBuilder().setLogLevel(Log.ERROR));
         }

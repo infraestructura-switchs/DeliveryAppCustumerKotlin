@@ -198,8 +198,28 @@ class HomeActivity : LocaleAwareActivity() {
                     },
                     onLogoutOrLogin = {
                         if (sessionManager.getBooleanData(SessionManager.login)) {
+                            val token = sessionManager.getStringData(SessionManager.KEY_TOKEN)
+                            val usesNest = com.freshfastfood.core.network.ApiEnvironment.usesNestJs()
+                            if (usesNest && !token.isNullOrBlank()) {
+                                Thread {
+                                    com.freshfastfood.core.network.AuthSessionCoordinator.executeLogout(
+                                        usesNestJs = true,
+                                        hasToken = true,
+                                        remoteLogoutCall = {
+                                            val resp = com.freshfastfood.core.network.NestJsClientMobileService
+                                                .create(com.freshfastfood.retrofit.APIClient.baseUrl) { token }
+                                                .logout()
+                                                .execute()
+                                            resp.isSuccessful
+                                        },
+                                        clearLocalSession = { }
+                                    )
+                                }.start()
+                            }
+                            com.freshfastfood.core.network.CheckoutIdempotencyStore.clear()
                             sessionManager.logoutUser()
                             databaseHelper.deleteCard()
+                            com.freshfastfood.core.network.AuthSessionCoordinator.resetOnNewSession()
                         }
                         startActivity(
                             Intent(this@HomeActivity, LoginActivity::class.java)

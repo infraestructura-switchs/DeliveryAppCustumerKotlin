@@ -83,14 +83,14 @@ public class PaypalActivity extends LocaleAwareActivity {
                         data.getParcelableExtra(PaymentActivity.EXTRA_RESULT_CONFIRMATION);
                 if (confirm != null) {
                     try {
-                        Log.e("TAG", confirm.toJSONObject().toString(4));
-                        Log.e("TAG", confirm.getPayment().toJSONObject().toString(4));
-
-                        JSONObject jsonDetails = new JSONObject(confirm.toJSONObject().toString(4));
+                        // SEC-08: Never log raw payment confirmation payloads in Logcat
+                        JSONObject jsonDetails = new JSONObject(confirm.toJSONObject().toString());
                         showDetails(jsonDetails.getJSONObject("response"));
 
                     } catch (JSONException e) {
-                        Log.e("TAG", "failure occurred: ", e);
+                        if (com.freshfastfood.BuildConfig.DEBUG) {
+                            Log.e("PaypalActivity", "JSON parse failure", e);
+                        }
                     }
                 }
             } else if (resultCode == Activity.RESULT_CANCELED) {

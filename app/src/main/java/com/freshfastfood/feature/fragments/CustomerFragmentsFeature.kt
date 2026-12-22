@@ -281,29 +281,37 @@ class RemoteCustomerFragmentsRepository(
                     }
                     val quoteResp = api.quoteOrder(quoteBody).execute()
                     if (!quoteResp.isSuccessful || quoteResp.body() == null) {
-                        val err = quoteResp.errorBody()?.string().orEmpty()
+                        val isUnauth = quoteResp.code() == 401
                         return@runCatching AppResult.Error(
-                            "No se pudo cotizar el pedido (${quoteResp.code()}): $err",
-                            ErrorKind.SERVER,
+                            if (isUnauth) "Tu sesión expiró o fue revocada. Inicia sesión nuevamente."
+                            else "No se pudo cotizar el pedido (código ${quoteResp.code()}).",
+                            if (isUnauth) ErrorKind.UNAUTHORIZED else ErrorKind.SERVER,
                             quoteResp.code()
                         )
                     }
                     val expectedTotal = quoteResp.body()!!.get("total").asDouble
+                    val fingerprint = "$addressId|$paymentId|$date|$time|${linesArr}"
                     val idempotencyKey = payload.get("idempotency_key")?.takeIf { !it.isJsonNull }?.asString
-                        ?: "ord-${java.util.UUID.randomUUID().toString().replace("-", "")}"
+                        ?: com.freshfastfood.core.network.CheckoutIdempotencyStore.getOrCreateKey(fingerprint)
                     val orderBody = quoteBody.deepCopy().apply {
                         addProperty("expected_total", expectedTotal)
                         addProperty("idempotency_key", idempotencyKey)
                     }
                     val createResp = api.createOrder(orderBody).execute()
                     if (!createResp.isSuccessful || createResp.body() == null) {
-                        val err = createResp.errorBody()?.string().orEmpty()
+                        val isUnauth = createResp.code() == 401
+                        val msg = when {
+                            isUnauth -> "Tu sesión expiró o fue revocada. Inicia sesión nuevamente."
+                            createResp.code() == 409 -> "El total del pedido cambió o la operación está en conflicto. Verifica el resumen e intenta nuevamente."
+                            else -> "No se pudo crear el pedido (código ${createResp.code()})."
+                        }
                         return@runCatching AppResult.Error(
-                            "No se pudo crear el pedido (${createResp.code()}): $err",
-                            ErrorKind.SERVER,
+                            msg,
+                            if (isUnauth) ErrorKind.UNAUTHORIZED else ErrorKind.SERVER,
                             createResp.code()
                         )
                     }
+                    com.freshfastfood.core.network.CheckoutIdempotencyStore.markCompleted(fingerprint)
                     val created = createResp.body()!!
                     val createdId = created.get("id")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
                     val createdOid = created.get("oid")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
