@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.fragment.app.Fragment
 import com.freshfastfood.R
 import com.freshfastfood.database.DatabaseHelper
@@ -106,6 +107,62 @@ class HomeActivity : LocaleAwareActivity() {
         setContent {
             ChasquiTheme {
                 val state by viewModel.uiState.collectAsState()
+                var showLogoutConfirmDialog by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(false)
+                }
+
+                if (showLogoutConfirmDialog) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { showLogoutConfirmDialog = false },
+                        title = { androidx.compose.material3.Text("Cerrar sesión") },
+                        text = {
+                            androidx.compose.material3.Text(
+                                "¿Deseas cerrar tu sesión? Se vaciará el carrito local actual."
+                            )
+                        },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(
+                                onClick = {
+                                    showLogoutConfirmDialog = false
+                                    val token = sessionManager.getStringData(SessionManager.KEY_TOKEN)
+                                    val usesNest = com.freshfastfood.core.network.ApiEnvironment.usesNestJs()
+                                    if (usesNest && !token.isNullOrBlank()) {
+                                        Thread {
+                                            com.freshfastfood.core.network.AuthSessionCoordinator.executeLogout(
+                                                usesNestJs = true,
+                                                hasToken = true,
+                                                remoteLogoutCall = {
+                                                    val resp = com.freshfastfood.core.network.NestJsClientMobileService
+                                                        .create(com.freshfastfood.retrofit.APIClient.baseUrl) { token }
+                                                        .logout()
+                                                        .execute()
+                                                    resp.isSuccessful
+                                                },
+                                                clearLocalSession = { }
+                                            )
+                                        }.start()
+                                    }
+                                    com.freshfastfood.core.network.CheckoutIdempotencyStore.clear()
+                                    sessionManager.logoutUser()
+                                    databaseHelper.deleteCard()
+                                    com.freshfastfood.core.network.AuthSessionCoordinator.resetOnNewSession()
+                                    startActivity(
+                                        Intent(this@HomeActivity, LoginActivity::class.java)
+                                            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                                    )
+                                    finish()
+                                }
+                            ) {
+                                androidx.compose.material3.Text("Sí, cerrar sesión", color = com.freshfastfood.ui.theme.ChasquiColors.Danger)
+                            }
+                        },
+                        dismissButton = {
+                            androidx.compose.material3.TextButton(onClick = { showLogoutConfirmDialog = false }) {
+                                androidx.compose.material3.Text("Cancelar")
+                            }
+                        }
+                    )
+                }
 
                 androidx.compose.runtime.LaunchedEffect(state.sessionExpired) {
                     if (!state.sessionExpired) return@LaunchedEffect
@@ -198,34 +255,14 @@ class HomeActivity : LocaleAwareActivity() {
                     },
                     onLogoutOrLogin = {
                         if (sessionManager.getBooleanData(SessionManager.login)) {
-                            val token = sessionManager.getStringData(SessionManager.KEY_TOKEN)
-                            val usesNest = com.freshfastfood.core.network.ApiEnvironment.usesNestJs()
-                            if (usesNest && !token.isNullOrBlank()) {
-                                Thread {
-                                    com.freshfastfood.core.network.AuthSessionCoordinator.executeLogout(
-                                        usesNestJs = true,
-                                        hasToken = true,
-                                        remoteLogoutCall = {
-                                            val resp = com.freshfastfood.core.network.NestJsClientMobileService
-                                                .create(com.freshfastfood.retrofit.APIClient.baseUrl) { token }
-                                                .logout()
-                                                .execute()
-                                            resp.isSuccessful
-                                        },
-                                        clearLocalSession = { }
-                                    )
-                                }.start()
-                            }
-                            com.freshfastfood.core.network.CheckoutIdempotencyStore.clear()
-                            sessionManager.logoutUser()
-                            databaseHelper.deleteCard()
-                            com.freshfastfood.core.network.AuthSessionCoordinator.resetOnNewSession()
+                            showLogoutConfirmDialog = true
+                        } else {
+                            startActivity(
+                                Intent(this@HomeActivity, LoginActivity::class.java)
+                                    .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                            )
+                            finish()
                         }
-                        startActivity(
-                            Intent(this@HomeActivity, LoginActivity::class.java)
-                                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                        )
-                        finish()
                     },
                     onViewAllCategories = {
                         val fragment = CategoryFragment().apply {

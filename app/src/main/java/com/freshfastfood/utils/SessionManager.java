@@ -10,13 +10,13 @@ import com.google.gson.Gson;
 
 public class SessionManager {
     private final SharedPreferences mPrefs;
-    SharedPreferences.Editor mEditor;
+    private static final String KEY_ENV_NAMESPACE = "chasqui_env_namespace";
     public static String login = "login";
     public static final String KEY_TOKEN = "session_token";
     public static String isopen = "isopen";
     public static String userdata = "Userdata";
     public static String address1 = "address";
-    public static boolean iscart =false;
+    public static boolean iscart = false;
     public static String area = "area";
     public static String currncy = "currncy";
     public static String privacy = "privacy_policy";
@@ -30,9 +30,21 @@ public class SessionManager {
     public static String COUPON = "coupon";
     public static String COUPONID = "couponid";
     public static String WALLET = "wallet";
+
     public SessionManager(Context context) {
         mPrefs = PreferenceManager.getDefaultSharedPreferences(context);
-        mEditor = mPrefs.edit();
+        enforceEnvironmentIsolation();
+    }
+
+    private void enforceEnvironmentIsolation() {
+        String activeNs = com.freshfastfood.core.network.ApiEnvironment.sessionNamespace();
+        String storedNs = mPrefs.getString(KEY_ENV_NAMESPACE, "");
+        if (!storedNs.isEmpty() && !storedNs.equals(activeNs)) {
+            logoutUser();
+        }
+        if (!activeNs.equals(mPrefs.getString(KEY_ENV_NAMESPACE, ""))) {
+            mPrefs.edit().putString(KEY_ENV_NAMESPACE, activeNs).apply();
+        }
     }
 
     public void setStringData(String key, String val) {
@@ -49,9 +61,9 @@ public class SessionManager {
         }
         return mPrefs.getString(key, "");
     }
+
     public void setFloatData(String key, float val) {
-        mEditor.putFloat(key, val);
-        mEditor.commit();
+        mPrefs.edit().putFloat(key, val).apply();
     }
 
     public float getFloatData(String key) {
@@ -59,8 +71,7 @@ public class SessionManager {
     }
 
     public void setBooleanData(String key, Boolean val) {
-        mEditor.putBoolean(key, val);
-        mEditor.commit();
+        mPrefs.edit().putBoolean(key, val).apply();
     }
 
     public boolean getBooleanData(String key) {
@@ -68,8 +79,7 @@ public class SessionManager {
     }
 
     public void setIntData(String key, int val) {
-        mEditor.putInt(key, val);
-        mEditor.commit();
+        mPrefs.edit().putInt(key, val).apply();
     }
 
     public int getIntData(String key) {
@@ -79,13 +89,18 @@ public class SessionManager {
     public void setUserDetails(String key, User val) {
         if (val != null) {
             val.normalizeIds();
+            // SEC-04: never persist plaintext password inside cached user JSON
+            val.setPassword("");
         }
-        mEditor.putString(userdata, new Gson().toJson(val));
-        mEditor.commit();
+        mPrefs.edit().putString(userdata, new Gson().toJson(val)).apply();
     }
 
     public User getUserDetails(String key) {
-        User user = new Gson().fromJson(mPrefs.getString(userdata, ""), User.class);
+        String raw = mPrefs.getString(userdata, "");
+        if (raw == null || raw.trim().isEmpty()) {
+            return null;
+        }
+        User user = new Gson().fromJson(raw, User.class);
         if (user != null) {
             user.normalizeIds();
         }
@@ -97,8 +112,19 @@ public class SessionManager {
         return user == null ? null : user.resolveUid();
     }
 
+    public boolean hasSessionToken() {
+        String token = getStringData(KEY_TOKEN);
+        return token != null && !token.trim().isEmpty();
+    }
+
     public boolean isClientLoggedIn() {
-        return getBooleanData(login) && User.isRealId(getUid());
+        if (!getBooleanData(login) || !User.isRealId(getUid())) {
+            return false;
+        }
+        if (com.freshfastfood.core.network.ApiEnvironment.usesNestJs()) {
+            return hasSessionToken();
+        }
+        return true;
     }
 
     public String uidForApi() {
@@ -120,15 +146,23 @@ public class SessionManager {
     }
 
     public void setAddress(String key, Address val) {
-        mEditor.putString(address1, new Gson().toJson(val));
-        mEditor.commit();
+        mPrefs.edit().putString(address1, new Gson().toJson(val)).apply();
     }
 
     public Address getAddress(String key) {
-        return new Gson().fromJson(mPrefs.getString(address1, ""), Address.class);
+        String raw = mPrefs.getString(address1, "");
+        if (raw == null || raw.trim().isEmpty()) {
+            return null;
+        }
+        return new Gson().fromJson(raw, Address.class);
     }
+
     public void logoutUser() {
+        String activeNs = com.freshfastfood.core.network.ApiEnvironment.sessionNamespace();
         SecureTokenStore.clearToken(mPrefs, KEY_TOKEN);
-        mPrefs.edit().clear().apply();
+        mPrefs.edit()
+                .clear()
+                .putString(KEY_ENV_NAMESPACE, activeNs)
+                .commit();
     }
 }

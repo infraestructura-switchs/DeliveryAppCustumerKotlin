@@ -143,6 +143,10 @@ class OrderSumrryFragment : Fragment() {
                         isOnlineGateway = isOnline
                     )
 
+                    val deliveryQuotePending = !isPickup &&
+                        com.freshfastfood.core.network.ApiEnvironment.usesNestJs() &&
+                        ((selectedAddress?.deliveryCharge ?: 0f) <= 0f)
+
                     OrderSummaryScreen(
                         loading = loading,
                         submitting = submitting,
@@ -155,6 +159,7 @@ class OrderSumrryFragment : Fragment() {
                         addressLine = selectedAddress?.displayLine().orEmpty(),
                         cartItems = cartItems,
                         summary = summary,
+                        deliveryQuotePending = deliveryQuotePending,
                         couponApplied = couponAmount > 0,
                         walletBalance = walletBalance,
                         walletApplied = walletApplied > 0f,
@@ -417,6 +422,7 @@ private fun OrderSummaryScreen(
     addressLine: String,
     cartItems: List<MyCart>,
     summary: CheckoutPriceSummary,
+    deliveryQuotePending: Boolean = false,
     couponApplied: Boolean,
     walletBalance: Float,
     walletApplied: Boolean,
@@ -563,23 +569,30 @@ private fun OrderSummaryScreen(
                     }
                 }
                 HorizontalDivider(color = ChasquiColors.Border)
-                SummaryLine("Subtotal", "$currency${fmt.format(summary.subtotal)}")
-                SummaryLine("Impuesto (${summary.taxPercent}%)", "$currency${fmt.format(summary.taxAmount)}")
-                SummaryLine("Domicilio", "$currency${fmt.format(summary.deliveryCharge)}")
+                SummaryLine("Subtotal", com.freshfastfood.core.format.ChasquiFormatters.formatCop(summary.subtotal, currency))
+                SummaryLine("Impuesto (${summary.taxPercent}%)", com.freshfastfood.core.format.ChasquiFormatters.formatCop(summary.taxAmount, currency))
+                SummaryLine(
+                    "Domicilio",
+                    if (deliveryQuotePending) "Pendiente de cotización"
+                    else com.freshfastfood.core.format.ChasquiFormatters.formatCop(summary.deliveryCharge, currency)
+                )
                 if (summary.couponDiscount > 0) {
-                    SummaryLine("Descuento cupón", "-$currency${fmt.format(summary.couponDiscount)}")
+                    SummaryLine("Descuento cupón", "-${com.freshfastfood.core.format.ChasquiFormatters.formatCop(summary.couponDiscount, currency)}")
                 }
                 if (summary.walletDeduction > 0) {
-                    SummaryLine("Saldo billetera", "-$currency${fmt.format(summary.walletDeduction)}")
+                    SummaryLine("Saldo billetera", "-${com.freshfastfood.core.format.ChasquiFormatters.formatCop(summary.walletDeduction, currency)}")
                 }
                 HorizontalDivider(color = ChasquiColors.Border)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Total a pagar", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                     Text(
-                        text = "$currency${fmt.format(summary.finalTotal)}",
+                        if (deliveryQuotePending) "Total estimado (sin domicilio)" else "Total a pagar",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                    Text(
+                        text = com.freshfastfood.core.format.ChasquiFormatters.formatCop(summary.finalTotal, currency),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = ChasquiColors.BrandPrimary
                     )
@@ -588,7 +601,8 @@ private fun OrderSummaryScreen(
         }
 
         ChasquiPrimaryButton(
-            text = "Confirmar pedido ($currency${fmt.format(summary.finalTotal)})",
+            text = if (deliveryQuotePending) "Cotizar y confirmar pedido"
+            else "Confirmar pedido (${com.freshfastfood.core.format.ChasquiFormatters.formatCop(summary.finalTotal, currency)})",
             loading = submitting,
             loadingText = "Enviando pedido…",
             onClick = onPlaceOrder

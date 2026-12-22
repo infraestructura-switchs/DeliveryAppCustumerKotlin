@@ -197,7 +197,7 @@ class MyOrderListActivity : LocaleAwareActivity() {
                                             )
                                         }
                                         HorizontalDivider(color = ChasquiColors.Border)
-                                        OrderRow("Fecha", order.orderDate.orEmpty())
+                                        OrderRow("Fecha", com.freshfastfood.core.format.ChasquiFormatters.formatDisplayDate(order.orderDate))
                                         if (!order.timesloat.isNullOrBlank()) OrderRow("Franja", order.timesloat)
                                         OrderRow("Dirección", order.address.orEmpty())
                                         OrderRow(

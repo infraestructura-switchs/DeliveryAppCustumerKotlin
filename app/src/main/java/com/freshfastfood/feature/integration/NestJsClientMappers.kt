@@ -114,6 +114,8 @@ object NestJsClientMappers {
                     landmark = str(obj, "landmark")
                     type = str(obj, "type")
                     name = str(obj, "name")
+                    val charge = str(obj, "delivery_charge").ifBlank { str(obj, "dcharge") }
+                    charge.toFloatOrNull()?.let { deliveryCharge = it }
                 })
             }
         }

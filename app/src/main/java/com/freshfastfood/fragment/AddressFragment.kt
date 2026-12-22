@@ -181,6 +181,31 @@ private fun AddressListScreen(
     onAddAddress: () -> Unit
 ) {
     val context = LocalContext.current
+    var pendingDeleteAddress by androidx.compose.runtime.remember { mutableStateOf<Address?>(null) }
+
+    pendingDeleteAddress?.let { addrToDelete ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pendingDeleteAddress = null },
+            title = { Text("Eliminar dirección") },
+            text = { Text("¿Seguro que deseas eliminar esta dirección guardada?") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        pendingDeleteAddress = null
+                        onDelete(addrToDelete)
+                    }
+                ) {
+                    Text("Sí, eliminar", color = ChasquiColors.Danger)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingDeleteAddress = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         if (loading && addresses.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -237,7 +262,7 @@ private fun AddressListScreen(
                             IconButton(onClick = { onEdit(addr) }) {
                                 Icon(Icons.Filled.Edit, contentDescription = "Editar", tint = ChasquiColors.BrandAction)
                             }
-                            IconButton(onClick = { onDelete(addr) }) {
+                            IconButton(onClick = { pendingDeleteAddress = addr }) {
                                 Icon(Icons.Filled.Delete, contentDescription = "Eliminar", tint = ChasquiColors.Danger)
                             }
                         }

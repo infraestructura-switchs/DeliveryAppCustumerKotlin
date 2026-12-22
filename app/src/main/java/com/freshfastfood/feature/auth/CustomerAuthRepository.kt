@@ -147,6 +147,9 @@ class RemoteCustomerAuthRepository(
     }
 
     override suspend fun getCountryCodes(): AppResult<List<String>> = withContext(Dispatchers.IO) {
+        if (ApiEnvironment.usesNestJs()) {
+            return@withContext AppResult.Success(listOf("+57"))
+        }
         try {
             val response = APIClient.getInterface().getCode(JsonObject()).execute()
             val rawJson = response.body() ?: return@withContext AppResult.Success(listOf("+57"))
@@ -163,6 +166,31 @@ class RemoteCustomerAuthRepository(
 
     override suspend fun checkMobile(mobile: String, ccode: String): AppResult<RestResponse> =
         withContext(Dispatchers.IO) {
+            if (ApiEnvironment.usesNestJs()) {
+                return@withContext try {
+                    val api = NestJsClientMobileService.create(APIClient.baseUrl) { null }
+                    val resp = api.recoveryRequest(JsonObject().apply {
+                        addProperty("mobile", mobile.trim())
+                        addProperty("ccode", ccode.trim())
+                    }).execute()
+                    val raw = resp.body() ?: resp.errorBody()?.string()?.let {
+                        runCatching { JsonParser.parseString(it).asJsonObject }.getOrNull()
+                    }
+                    if (!resp.isSuccessful) {
+                        val msg = raw?.get("message")?.takeIf { !it.isJsonNull }?.asString
+                            ?: "No se pudo iniciar la recuperación (código ${resp.code()})."
+                        return@withContext AppResult.Error(msg, ErrorKind.SERVER, resp.code())
+                    }
+                    val mapped = JsonObject().apply {
+                        addProperty("Result", "true")
+                        addProperty("ResponseCode", "200")
+                        addProperty("ResponseMsg", raw?.get("message")?.takeIf { !it.isJsonNull }?.asString ?: "Código de recuperación enviado.")
+                    }
+                    AppResult.Success(gson.fromJson(mapped, RestResponse::class.java))
+                } catch (t: Throwable) {
+                    mapThrowable(t)
+                }
+            }
             try {
                 val body = JsonObject().apply {
                     addProperty("email", mobile.trim())
@@ -195,6 +223,34 @@ class RemoteCustomerAuthRepository(
         password: String,
         imei: String
     ): AppResult<RestResponse> = withContext(Dispatchers.IO) {
+        if (ApiEnvironment.usesNestJs()) {
+            return@withContext try {
+                val api = NestJsClientMobileService.create(APIClient.baseUrl) { null }
+                val resp = api.register(JsonObject().apply {
+                    addProperty("name", name.trim())
+                    addProperty("email", email.trim())
+                    addProperty("mobile", mobile.trim())
+                    addProperty("ccode", ccode.trim())
+                    addProperty("password", password)
+                }).execute()
+                val raw = resp.body() ?: resp.errorBody()?.string()?.let {
+                    runCatching { JsonParser.parseString(it).asJsonObject }.getOrNull()
+                }
+                if (!resp.isSuccessful) {
+                    val msg = raw?.get("message")?.takeIf { !it.isJsonNull }?.asString
+                        ?: "No se pudo completar el registro (código ${resp.code()})."
+                    return@withContext AppResult.Error(msg, ErrorKind.SERVER, resp.code())
+                }
+                val mapped = JsonObject().apply {
+                    addProperty("Result", "true")
+                    addProperty("ResponseCode", "200")
+                    addProperty("ResponseMsg", raw?.get("message")?.takeIf { !it.isJsonNull }?.asString ?: "Registro iniciado correctamente.")
+                }
+                AppResult.Success(gson.fromJson(mapped, RestResponse::class.java))
+            } catch (t: Throwable) {
+                mapThrowable(t)
+            }
+        }
         try {
             val body = JsonObject().apply {
                 addProperty("name", name.trim())
@@ -262,6 +318,31 @@ class RemoteCustomerAuthRepository(
 
     override suspend fun resetPassword(phone: String, newPassword: String): AppResult<RestResponse> =
         withContext(Dispatchers.IO) {
+            if (ApiEnvironment.usesNestJs()) {
+                return@withContext try {
+                    val api = NestJsClientMobileService.create(APIClient.baseUrl) { null }
+                    val resp = api.recoveryConfirm(JsonObject().apply {
+                        addProperty("mobile", phone.trim())
+                        addProperty("password", newPassword)
+                    }).execute()
+                    val raw = resp.body() ?: resp.errorBody()?.string()?.let {
+                        runCatching { JsonParser.parseString(it).asJsonObject }.getOrNull()
+                    }
+                    if (!resp.isSuccessful) {
+                        val msg = raw?.get("message")?.takeIf { !it.isJsonNull }?.asString
+                            ?: "No se pudo restablecer la contraseña (código ${resp.code()})."
+                        return@withContext AppResult.Error(msg, ErrorKind.SERVER, resp.code())
+                    }
+                    val mapped = JsonObject().apply {
+                        addProperty("Result", "true")
+                        addProperty("ResponseCode", "200")
+                        addProperty("ResponseMsg", raw?.get("message")?.takeIf { !it.isJsonNull }?.asString ?: "Contraseña actualizada correctamente.")
+                    }
+                    AppResult.Success(gson.fromJson(mapped, RestResponse::class.java))
+                } catch (t: Throwable) {
+                    mapThrowable(t)
+                }
+            }
             try {
                 val body = JsonObject().apply {
                     addProperty("pin", phone.trim())

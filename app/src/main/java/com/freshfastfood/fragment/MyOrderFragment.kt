@@ -132,6 +132,7 @@ class MyOrderFragment : Fragment() {
         super.onResume()
         HomeActivity.getInstance()?.serchviewHide()
         HomeActivity.getInstance()?.setFrameMargin(0)
+        HomeActivity.getInstance()?.titleChange("Mis pedidos")
         if (orders.isNotEmpty()) loadHistory()
     }
 
@@ -356,19 +357,25 @@ private fun MyOrdersScreen(
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = "$currency${order.totalamt.orEmpty()}",
+                                text = com.freshfastfood.core.format.ChasquiFormatters.formatCop(order.totalamt, currency),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = ChasquiColors.BrandPrimary
                             )
                         }
+                        val statusColor = when (DisplayText.statusKey(rawStatus)) {
+                            "completed" -> ChasquiColors.Success
+                            "cancelled" -> ChasquiColors.Danger
+                            "processing", "asignado" -> ChasquiColors.Warning
+                            else -> ChasquiColors.BrandAction
+                        }
                         Text(
                             text = DisplayText.orderStatus(context, rawStatus),
                             style = MaterialTheme.typography.labelLarge,
-                            color = ChasquiColors.BrandAction
+                            color = statusColor
                         )
                         if (!order.orderDate.isNullOrBlank()) {
                             Text(
-                                text = order.orderDate.orEmpty(),
+                                text = com.freshfastfood.core.format.ChasquiFormatters.formatDisplayDate(order.orderDate),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = ChasquiColors.TextSecondary
                             )

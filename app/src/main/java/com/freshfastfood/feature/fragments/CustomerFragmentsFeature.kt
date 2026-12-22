@@ -219,19 +219,32 @@ class RemoteCustomerFragmentsRepository(
         }
 
     override suspend fun placeOrder(payload: JsonObject): AppResult<RestResponse> =
-        if (ApiEnvironment.current() == ApiEnvironment.INTEGRATED_LAB) {
+        if (ApiEnvironment.usesNestJs()) {
             withContext(Dispatchers.IO) {
                 runCatching {
                     val api = nestService()
                     val addressId = payload.get("aid")?.takeIf { !it.isJsonNull }?.asString?.toIntOrNull()
                         ?: payload.get("address_id")?.takeIf { !it.isJsonNull }?.asInt
-                        ?: 1
+                        ?: 0
+                    if (addressId <= 0) {
+                        return@runCatching AppResult.Error(
+                            "Selecciona una dirección de entrega válida antes de confirmar.",
+                            ErrorKind.VALIDATION
+                        )
+                    }
                     val paymentId = payload.get("payment_id")?.takeIf { !it.isJsonNull }?.asInt ?: 1
-                    val date = payload.get("ddate")?.takeIf { !it.isJsonNull }?.asString
-                        ?.takeIf { Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(it) }
-                        ?: "2030-01-01"
-                    val rawTime = payload.get("timesloat")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
-                    val time = Regex("(\\d{2}:\\d{2})").find(rawTime)?.groupValues?.getOrNull(1) ?: "12:00"
+                    val rawDate = payload.get("ddate")?.takeIf { !it.isJsonNull }?.asString
+                    val date = com.freshfastfood.core.checkout.CheckoutContractNormalizer.normalizeDateToIso(rawDate)
+                        ?: return@runCatching AppResult.Error(
+                            "La fecha de entrega no tiene un formato válido (dd-MM-yyyy o yyyy-MM-dd).",
+                            ErrorKind.VALIDATION
+                        )
+                    val rawTime = payload.get("timesloat")?.takeIf { !it.isJsonNull }?.asString
+                    val time = com.freshfastfood.core.checkout.CheckoutContractNormalizer.normalizeTimeTo24h(rawTime)
+                        ?: return@runCatching AppResult.Error(
+                            "La franja horaria seleccionada no es válida.",
+                            ErrorKind.VALIDATION
+                        )
                     val linesArr = com.google.gson.JsonArray()
                     val pnameArr = payload.getAsJsonArray("pname")
                     pnameArr?.forEach { elem ->
@@ -247,8 +260,17 @@ class RemoteCustomerFragmentsRepository(
                             })
                         }
                     }
-                    // Resolve city_id & area_id from address if not provided
-                    val areaId = payload.get("area_id")?.takeIf { !it.isJsonNull }?.asInt ?: run {
+                    if (linesArr.size() == 0) {
+                        return@runCatching AppResult.Error(
+                            "El carrito no contiene productos válidos para cotizar.",
+                            ErrorKind.VALIDATION
+                        )
+                    }
+                    // M02-A04: Strict area_id resolution by address city & area name (no silent areas.first() / 1 fallback)
+                    val requestedAreaId = payload.get("area_id")?.takeIf { !it.isJsonNull }?.asInt
+                    val areaId = if (requestedAreaId != null && requestedAreaId > 0) {
+                        requestedAreaId
+                    } else {
                         val addrListEl = api.addresses().execute().body()
                         val addrArr = when {
                             addrListEl != null && addrListEl.isJsonArray -> addrListEl.asJsonArray
@@ -257,9 +279,16 @@ class RemoteCustomerFragmentsRepository(
                             else -> null
                         }
                         val matchedAddr = addrArr?.firstOrNull {
-                            it.isJsonObject && it.asJsonObject.get("id")?.asInt == addressId
-                        }?.asJsonObject ?: addrArr?.firstOrNull()?.asJsonObject
-                        val cityId = matchedAddr?.get("city_id")?.takeIf { !it.isJsonNull }?.asInt ?: 1
+                            it.isJsonObject && it.asJsonObject.get("id")?.takeIf { idEl -> !idEl.isJsonNull }?.asInt == addressId
+                        }?.asJsonObject
+                        val cityId = matchedAddr?.get("city_id")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+                        val areaName = matchedAddr?.get("area")?.takeIf { !it.isJsonNull }?.asString
+                        if (cityId <= 0) {
+                            return@runCatching AppResult.Error(
+                                "La dirección seleccionada no tiene ciudad asociada. Actualiza tu dirección e intenta nuevamente.",
+                                ErrorKind.VALIDATION
+                            )
+                        }
                         val areasEl = api.areas(cityId).execute().body()
                         val areasArr = when {
                             areasEl != null && areasEl.isJsonArray -> areasEl.asJsonArray
@@ -267,7 +296,24 @@ class RemoteCustomerFragmentsRepository(
                                 ?: areasEl.asJsonObject.getAsJsonArray("areas")
                             else -> null
                         }
-                        areasArr?.firstOrNull()?.asJsonObject?.get("id")?.asInt ?: 1
+                        val areaPairs = buildList {
+                            areasArr?.forEach { el ->
+                                if (el.isJsonObject) {
+                                    val ao = el.asJsonObject
+                                    val id = ao.get("id")?.takeIf { !it.isJsonNull }?.asInt ?: return@forEach
+                                    val name = ao.get("name")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
+                                    add(id to name)
+                                }
+                            }
+                        }
+                        com.freshfastfood.core.checkout.CheckoutContractNormalizer.resolveAreaId(
+                            requestedAreaId = null,
+                            addressAreaName = areaName,
+                            areas = areaPairs
+                        ) ?: return@runCatching AppResult.Error(
+                            "No se pudo validar la zona de cobertura para la dirección seleccionada. Actualiza tu dirección e intenta nuevamente.",
+                            ErrorKind.VALIDATION
+                        )
                     }
 
                     val quoteBody = JsonObject().apply {
@@ -363,15 +409,26 @@ class RemoteCustomerFragmentsRepository(
             )
         }
 
-    override suspend fun cancelOrder(uid: String, oid: String): AppResult<RestResponse> = execute(
-        call = {
-            APIClient.getInterface().getOdercancle(JsonObject().apply {
-                addProperty("oid", oid)
-                addProperty("uid", uid)
-            }).execute()
-        },
-        mapper = { raw -> gson.fromJson(raw, RestResponse::class.java) }
-    )
+    override suspend fun cancelOrder(uid: String, oid: String): AppResult<RestResponse> =
+        if (ApiEnvironment.usesNestJs()) {
+            // SEC-12 / M02-A05: Never fall back silently to PHP in INTEGRATED_LAB;
+            // client order cancellation endpoint is pending in NestJS Mobile API v1.
+            AppResult.Error(
+                "La cancelación de pedidos desde App Cliente aún no está habilitada en el backend móvil integrado.",
+                ErrorKind.SERVER,
+                501
+            )
+        } else {
+            execute(
+                call = {
+                    APIClient.getInterface().getOdercancle(JsonObject().apply {
+                        addProperty("oid", oid)
+                        addProperty("uid", uid)
+                    }).execute()
+                },
+                mapper = { raw -> gson.fromJson(raw, RestResponse::class.java) }
+            )
+        }
 
     override suspend fun fetchCategories(uid: String): AppResult<List<CatItem>> =
         if (ApiEnvironment.current() == ApiEnvironment.INTEGRATED_LAB) {
