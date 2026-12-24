@@ -35,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -268,7 +270,7 @@ private fun CartScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "$currency${fmt.format(unitPrice)}",
+                                text = com.freshfastfood.core.format.ChasquiFormatters.formatCop(unitPrice, currency),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = ChasquiColors.BrandPrimary
                             )
@@ -276,12 +278,22 @@ private fun CartScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                OutlinedButton(onClick = { onDecrement(item) }) { Text("-") }
+                                OutlinedButton(
+                                    onClick = { onDecrement(item) },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = "Disminuir cantidad de ${item.title.orEmpty()}"
+                                    }
+                                ) { Text("-") }
                                 Text(
                                     text = qty.toString(),
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                                 )
-                                OutlinedButton(onClick = { onIncrement(item) }) { Text("+") }
+                                OutlinedButton(
+                                    onClick = { onIncrement(item) },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = "Aumentar cantidad de ${item.title.orEmpty()}"
+                                    }
+                                ) { Text("+") }
                             }
                         }
                     }
@@ -303,12 +315,12 @@ private fun CartScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "${totals.totalItems} productos",
+                        text = if (totals.totalItems == 1) "1 producto" else "${totals.totalItems} productos",
                         style = MaterialTheme.typography.bodyMedium,
                         color = ChasquiColors.TextSecondary
                     )
                     Text(
-                        text = "$currency${fmt.format(totals.subtotal)}",
+                        text = com.freshfastfood.core.format.ChasquiFormatters.formatCop(totals.subtotal, currency),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = ChasquiColors.BrandPrimary
                     )

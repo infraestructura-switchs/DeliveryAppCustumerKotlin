@@ -74,6 +74,7 @@ class MyOrderFragment : Fragment() {
     private val repo = RemoteCustomerFragmentsRepository()
 
     private var loading by mutableStateOf(false)
+    private var cancellingOrderId by mutableStateOf<String?>(null)
     private var orders by mutableStateOf<List<OrderDatum>>(emptyList())
     private var allDates by mutableStateOf(true)
     private var selectedDayKey by mutableStateOf(OrderHistoryDates.todayKey())
@@ -96,6 +97,7 @@ class MyOrderFragment : Fragment() {
                     val currency = sessionManager.getStringData(SessionManager.currncy).orEmpty().ifBlank { "$" }
                     MyOrdersScreen(
                         loading = loading,
+                        cancellingOrderId = cancellingOrderId,
                         orders = orders,
                         currency = currency,
                         allDates = allDates,
@@ -155,10 +157,13 @@ class MyOrderFragment : Fragment() {
     }
 
     private fun cancelOrder(oid: String) {
+        if (cancellingOrderId != null) return
         val uid = sessionManager.uidForApi() ?: ""
+        cancellingOrderId = oid
         viewLifecycleOwner.lifecycleScope.launch {
             when (val res = repo.cancelOrder(uid, oid)) {
                 is AppResult.Success -> {
+                    cancellingOrderId = null
                     Toast.makeText(requireContext(), res.data.responseMsg ?: "Pedido actualizado.", Toast.LENGTH_LONG).show()
                     if ("true".equals(res.data.result, ignoreCase = true)) {
                         orders = orders.map {
@@ -167,6 +172,7 @@ class MyOrderFragment : Fragment() {
                     }
                 }
                 is AppResult.Error -> {
+                    cancellingOrderId = null
                     Toast.makeText(requireContext(), res.message, Toast.LENGTH_LONG).show()
                 }
             }
@@ -177,6 +183,7 @@ class MyOrderFragment : Fragment() {
 @Composable
 private fun MyOrdersScreen(
     loading: Boolean,
+    cancellingOrderId: String?,
     orders: List<OrderDatum>,
     currency: String,
     allDates: Boolean,
@@ -393,8 +400,15 @@ private fun MyOrdersScreen(
                                 }
                             }
                             if (canCancel) {
-                                TextButton(onClick = { pendingCancelId = order.id }) {
-                                    Text("Cancelar", color = ChasquiColors.Danger)
+                                val isRowCancelling = cancellingOrderId == order.id
+                                TextButton(
+                                    onClick = { pendingCancelId = order.id },
+                                    enabled = cancellingOrderId == null
+                                ) {
+                                    Text(
+                                        if (isRowCancelling) "Cancelando…" else "Cancelar",
+                                        color = ChasquiColors.Danger
+                                    )
                                 }
                             }
                         }
